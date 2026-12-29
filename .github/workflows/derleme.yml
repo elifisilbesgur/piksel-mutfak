@@ -21,4 +21,5 @@ jobs:
       - run: npm ci
       - run: npx expo prebuild -p ios
       - run: cat ios/PikselMutfak/*.entitlements; xcodebuild -version
-      - run: cd ios && set -o pipefail && xcodebuild -workspace PikselMutfak.xcworkspace -scheme PikselMutfak -configuration Debug -sdk iphoneos -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning: .*mlkit|BUILD|Undefined|ld:"
+      - run: |
+          cd ios && set -o pipefail && xcodebuild -workspace PikselMutfak.xcworkspace -scheme PikselMutfak -configuration Debug -sdk iphoneos -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD|Undefined|ld:"
