@@ -1,7 +1,7 @@
 /** Backend proxy'ye JSON POST. Anahtar uygulamada durmaz; yalnızca proxy adresi bilinir. */
 import Constants from 'expo-constants';
 
-export type ApiErrorKind = 'network' | 'timeout' | 'server' | 'busy' | 'unusable';
+export type ApiErrorKind = 'network' | 'timeout' | 'server' | 'busy' | 'limit' | 'unusable';
 
 export class ApiError extends Error {
   constructor(
@@ -15,7 +15,7 @@ export class ApiError extends Error {
 
 /**
  * Öncelik: EXPO_PUBLIC_API_URL. Yoksa geliştirmede Metro'nun çalıştığı bilgisayarın 8787 portu
- * (telefon aynı Wi-Fi'da olduğu için Expo Go'da ek ayar gerekmez).
+ * (telefon aynı Wi-Fi'da olduğu sürece ek ayar gerekmez).
  */
 export function apiBaseUrl(): string | null {
   const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
@@ -24,7 +24,24 @@ export function apiBaseUrl(): string | null {
   return __DEV__ && host ? `http://${host}:8787` : null;
 }
 
-export async function postJson(path: string, body: unknown, timeoutMs: number): Promise<unknown> {
+export type PostJson = (path: string, body: unknown, timeoutMs: number) => Promise<unknown>;
+
+/** Backend'in 429 yanıtındaki günlük sınır kodları. */
+const LIMIT_MESSAGES: Readonly<Record<string, string>> = {
+  daily_photo_limit: 'Bugünkü fotoğraf hakkın doldu. Yarın yenilenir; şimdilik adını yazabilirsin.',
+  daily_photo_total: 'Fotoğraftan tanıma bugünlük doldu. Yarın tekrar dene; şimdilik adını yazabilirsin.',
+  daily_recipe_limit: 'Bugünkü yeni tarif hakkın doldu. Yarın yenilenir.',
+  daily_recipe_total: 'Yeni tarifler bugünlük doldu. Yarın tekrar dene.',
+};
+
+async function tooMany(res: Response): Promise<ApiError> {
+  const data: unknown = await res.json().catch(() => null);
+  const message = isRecord(data) && typeof data.error === 'string' ? LIMIT_MESSAGES[data.error] : undefined;
+  return message ? new ApiError('limit', message) : new ApiError('busy', 'Çok fazla istek gönderildi. Biraz sonra tekrar dene.');
+}
+
+/** userId: günlük hakların sayıldığı rastgele kurulum kimliği (bkz. installId). */
+export async function postJson(path: string, body: unknown, timeoutMs: number, userId: string): Promise<unknown> {
   const base = apiBaseUrl();
   if (!base) throw new ApiError('network', 'Sunucu adresi ayarlı değil.');
   const controller = new AbortController();
@@ -33,11 +50,11 @@ export async function postJson(path: string, body: unknown, timeoutMs: number): 
     const token = process.env.EXPO_PUBLIC_APP_TOKEN;
     const res = await fetch(base + path, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...(token ? { 'x-app-token': token } : {}) },
+      headers: { 'content-type': 'application/json', 'x-user-id': userId, ...(token ? { 'x-app-token': token } : {}) },
       body: JSON.stringify(body),
       signal: controller.signal,
     });
-    if (res.status === 429) throw new ApiError('busy', 'Çok fazla istek gönderildi. Biraz sonra tekrar dene.');
+    if (res.status === 429) throw await tooMany(res);
     if (!res.ok) throw new ApiError('server', `Sunucu hatası (${res.status}).`);
     return await res.json();
   } catch (e) {

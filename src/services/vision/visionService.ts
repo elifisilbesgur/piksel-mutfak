@@ -1,15 +1,10 @@
 import type { LocalDate } from '../../core/date/localDate';
 
+/** Telefondaki fotoğraf dosyası. Küçültme/dönüştürme okuyan servisin işidir. */
 export interface VisionImage {
-  base64: string;
-  mediaType: 'image/jpeg';
-}
-
-export interface ExpiryReading {
-  /** En olası tarih önce; boşsa tarih okunamadı. */
-  dates: LocalDate[];
-  /** Etikette görülen ürün adı (varsa). */
-  productName: string | null;
+  uri: string;
+  width: number;
+  height: number;
 }
 
 export interface ProduceGuess {
@@ -17,11 +12,11 @@ export interface ProduceGuess {
   names: string[];
 }
 
-/**
- * Görüntüden okuma sözleşmesi. Expo Go'da bulut sürümü kullanılır; development build'de
- * cihaz üstü bir sürüm aynı arayüzü uygulayarak yerine geçebilir.
- */
 export interface VisionService {
-  readExpiry(image: VisionImage): Promise<ExpiryReading>;
+  /** Etiket okuma yerel modül ister; Expo Go'da ve tarayıcıda yoktur. */
+  readonly canReadLabels: boolean;
+  /** Etiketi telefonun içinde okur. En olası tarih önce; boşsa tarih okunamadı. */
+  readExpiry(image: VisionImage): Promise<LocalDate[]>;
+  /** Fotoğrafı backend'e gönderir; günlük hakkı vardır. */
   identifyProduce(image: VisionImage): Promise<ProduceGuess>;
 }

@@ -1,6 +1,7 @@
 import type { LocalDate } from '../src/core/date/localDate';
-import { toExpiryReading, toProduceGuess } from '../src/services/vision/cloudVisionService';
 import { parseExpiryDates, parseTypedDate } from '../src/services/vision/expiryDateParser';
+import { datesFromLabel } from '../src/services/vision/labelReader';
+import { toProduceGuess } from '../src/services/vision/produceIdentifier';
 
 const now = '2026-12-29' as LocalDate;
 const first = (s: string) => parseExpiryDates(s, now)[0]?.date;
@@ -38,13 +39,15 @@ test('elle yazılan tarih', () => {
   expect(parseTypedDate('yarın')).toBeNull();
 });
 
+test('telefonda okunan etiketten tarih çıkar', () => {
+  expect(datesFromLabel('PINAR SÜT\nÜT 01.12.2026\nSKT 05.06.2027', now)).toEqual(['2027-06-05']);
+  // Etiketler ve tarihler ayrı sütunda okunursa geç olan tarih önce gelir.
+  expect(datesFromLabel('ÜT:\nSKT:\n01.12.2026\n05.06.2027', now)[0]).toBe('2027-06-05');
+  expect(datesFromLabel('TETT I2.O5.2027 L:4l7', now)).toEqual(['2027-05-12']);
+  expect(datesFromLabel('Serin yerde saklayın', now)).toEqual([]);
+});
+
 test('sunucu yanıtı doğrulanır', () => {
-  const y = new Date().getFullYear() + 1;
-  expect(toExpiryReading({ rawText: `ÜT 01.01.${y - 1} SKT 05.06.${y}`, expiryDate: `${y}-06-06`, productName: ' Süt ' })).toEqual({
-    dates: [`${y}-06-05`, `${y}-06-06`],
-    productName: 'Süt',
-  });
-  expect(toExpiryReading({ rawText: '', expiryDate: 'bozuk', productName: null })).toEqual({ dates: [], productName: null });
-  expect(() => toExpiryReading({})).toThrow();
   expect(toProduceGuess({ names: ['Nane', 'Nane', 3, ' '] })).toEqual({ names: ['Nane'] });
+  expect(() => toProduceGuess({})).toThrow();
 });

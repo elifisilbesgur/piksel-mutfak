@@ -6,6 +6,7 @@ import { bodyLimit } from 'hono/body-limit';
 import type { z } from 'zod';
 
 import { UnusableOutputError, type KitchenService } from './kitchenService.ts';
+import { createQuota, type Quota, type QuotaKind } from './quota.ts';
 import { ImageRequest, RecipeRequest } from './schemas.ts';
 
 export interface AppOptions {
@@ -13,7 +14,10 @@ export interface AppOptions {
   /** IP başına dakikadaki istek. */
   perMinute?: number;
   clientIp?: (c: Context) => string;
+  quota?: Quota;
 }
+
+const USER_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 function createLimiter(perMinute: number) {
   const hits = new Map<string, { start: number; count: number }>();
@@ -33,7 +37,7 @@ const sameToken = (a: string, b: string) => {
   return x.length === y.length && timingSafeEqual(x, y);
 };
 
-export function createApp(kitchen: KitchenService, { appToken, perMinute = 20, clientIp = () => 'local' }: AppOptions = {}) {
+export function createApp(kitchen: KitchenService, { appToken, perMinute = 20, clientIp = () => 'local', quota = createQuota() }: AppOptions = {}) {
   const app = new Hono();
   const allow = createLimiter(perMinute);
 
@@ -46,16 +50,25 @@ export function createApp(kitchen: KitchenService, { appToken, perMinute = 20, c
     await next();
   });
 
-  const route = <S extends z.ZodType>(path: string, schema: S, run: (input: z.infer<S>) => Promise<object>) =>
+  const route = <S extends z.ZodType>(path: string, kind: QuotaKind, schema: S, run: (input: z.infer<S>) => Promise<object>) =>
     app.post(path, async (c) => {
       const body = schema.safeParse(await c.req.json().catch(() => null));
       if (!body.success) return c.json({ error: 'bad_request' }, 400);
-      return c.json(await run(body.data));
+      const userId = c.req.header('x-user-id') ?? '';
+      if (!USER_ID.test(userId)) return c.json({ error: 'bad_user_id' }, 400);
+      const full = quota.take(kind, userId);
+      if (full) return c.json({ error: full }, 429);
+      try {
+        return c.json(await run(body.data));
+      } catch (e) {
+        // Servis isteği hata koduyla reddettiyse hak yanmaz. Kullanılamayan çıktı ücretlidir, hak düşer.
+        if (e instanceof Client.APIError && e.status) quota.giveBack(kind, userId);
+        throw e;
+      }
     });
 
-  route('/vision/expiry', ImageRequest, kitchen.readExpiry);
-  route('/vision/produce', ImageRequest, kitchen.identifyProduce);
-  route('/recipes', RecipeRequest, kitchen.suggestRecipes);
+  route('/vision/produce', 'photo', ImageRequest, kitchen.identifyProduce);
+  route('/recipes', 'recipe', RecipeRequest, kitchen.suggestRecipes);
 
   app.onError((e, c) => {
     // İstek gövdesi (fotoğraf, malzeme listesi) günlüğe yazılmaz.

@@ -42,7 +42,8 @@
       [
         "expo-notifications",
         {
-          "color": "#2B2B3A"
+          "color": "#2B2B3A",
+          "enableRemoteNotifications": false
         }
       ],
       [
@@ -51,6 +52,12 @@
           "cameraPermission": "Son kullanma tarihini okumak ve ürünü tanımak için kamera erişimi gerekiyor.",
           "photosPermission": "Etiket veya ürün fotoğrafı seçmek için galeri erişimi gerekiyor.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-mlkit-ocr",
+        {
+          "iosEngine": "mlkit"
         }
       ]
     ],

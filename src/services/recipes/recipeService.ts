@@ -1,6 +1,6 @@
 import type { Product } from '../../data/models/product';
 import { daysLeft } from '../../data/models/product';
-import { ApiError } from '../api/apiClient';
+import { ApiError, type PostJson } from '../api/apiClient';
 import { pickFallbackRecipes } from './fallbackRecipes';
 import { cookable, parseRecipes, type Recipe } from './recipe';
 import { fridgeFingerprint, type RecipeCache } from './recipeCache';
@@ -15,7 +15,7 @@ export interface RecipeResult {
 export interface RecipeDeps {
   cache: RecipeCache;
   hash: (text: string) => Promise<string>;
-  post: (path: string, body: unknown, timeoutMs: number) => Promise<unknown>;
+  post: PostJson;
 }
 
 const TIMEOUT_MS = 90_000;

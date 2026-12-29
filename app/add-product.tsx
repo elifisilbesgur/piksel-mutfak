@@ -214,17 +214,22 @@ function ProductForm({ editing }: { editing: Product | undefined }) {
 
             {mode === 'label' && (
               <View style={{ gap: 10 }}>
-                <PixelText>Paketin tarih yazan yerini yakından çek.</PixelText>
-                <PhotoReader
-                  busyText="Tarihi okuyorum..."
-                  onImage={async (image) => {
-                    setReadDates([]);
-                    const { dates, productName } = await visionService.readExpiry(image);
-                    setReadDates(dates);
-                    if (productName && !trimmed) changeName(productName);
-                    return dates.length ? null : 'Tarihi okuyamadım. Daha yakından ve ışıkta çek ya da elle gir.';
-                  }}
-                />
+                {visionService.canReadLabels ? (
+                  <>
+                    <PixelText>Paketin tarih yazan yerini yakından çek.</PixelText>
+                    <PhotoReader
+                      busyText="Tarihi okuyorum..."
+                      onImage={async (image) => {
+                        setReadDates([]);
+                        const dates = await visionService.readExpiry(image);
+                        setReadDates(dates);
+                        return dates.length ? null : 'Tarihi okuyamadım. Daha yakından ve ışıkta çek ya da elle gir.';
+                      }}
+                    />
+                  </>
+                ) : (
+                  <PixelText>Etiket okuma bu önizlemede yok, telefona kurulan sürümde çalışır. Tarihi aşağıya yazabilirsin.</PixelText>
+                )}
                 {readDates.length > 0 && (
                   <View style={{ gap: 8 }}>
                     <PixelText bold>Okuduğum tarih doğru mu?</PixelText>

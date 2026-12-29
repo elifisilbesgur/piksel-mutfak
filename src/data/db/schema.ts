@@ -53,6 +53,12 @@ export const MIGRATIONS: Readonly<Record<number, string>> = {
       created_at  INTEGER NOT NULL
     );
   `,
+  3: `
+    CREATE TABLE settings (
+      key    TEXT PRIMARY KEY NOT NULL,                      -- 'install_id'
+      value  TEXT NOT NULL
+    );
+  `,
 };
 
 export const LATEST_VERSION = Math.max(...Object.keys(MIGRATIONS).map(Number));
