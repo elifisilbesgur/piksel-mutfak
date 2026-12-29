@@ -1,0 +1,24 @@
+name: Derleme denemesi
+on: { push: { branches: [derleme-denemesi] } }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npx expo prebuild -p android --no-install
+      - run: cd android && ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a --console=plain
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx expo prebuild -p ios
+      - run: cat ios/PikselMutfak/*.entitlements; xcodebuild -version
+      - run: cd ios && set -o pipefail && xcodebuild -workspace PikselMutfak.xcworkspace -scheme PikselMutfak -configuration Debug -sdk iphoneos -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning: .*mlkit|BUILD|Undefined|ld:"
